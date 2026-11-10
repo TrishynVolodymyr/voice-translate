@@ -25,17 +25,23 @@ CHUNK = 0.1  # seconds of audio per producer chunk
 
 
 def wav_producer(paths, q, gap=0.3):
-    t0 = time.perf_counter()
-    sent = 0.0
+    # All files are read before the clock starts: reading and resampling the first one once took ~5 s, after which
+    # the "real-time" playback caught up by sending those seconds at once — the first phrase was lost and every delay
+    # in the summary came out negative. The trailing silence that closes the last segment is paced too: sent at once,
+    # it moved the audio clock 2 s ahead and the last phrase's "end of speech → end of translation" came out negative.
+    clips = []
     for p in paths:
         a, sr = sf.read(p, dtype="float32")
         a = resample(a if a.ndim == 1 else a.mean(1), sr, SR)
-        a = np.concatenate([a, np.zeros(int(gap * SR), np.float32)])
+        clips.append(np.concatenate([a, np.zeros(int(gap * SR), np.float32)]))
+    clips.append(np.zeros(int(2 * SR), np.float32))  # trailing silence so the last segment closes
+    t0 = time.perf_counter()
+    sent = 0.0
+    for a in clips:
         for i in range(0, len(a), int(CHUNK * SR)):
             q.put(a[i:i + int(CHUNK * SR)])
             sent += len(a[i:i + int(CHUNK * SR)]) / SR  # the last piece of a file is shorter than CHUNK
             time.sleep(max(0.0, t0 + sent - time.perf_counter()))
-    q.put(np.zeros(int(2 * SR), np.float32))  # trailing silence so the last segment closes
     q.put(None)
 
 
