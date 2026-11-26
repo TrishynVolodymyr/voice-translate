@@ -43,6 +43,15 @@ Half of it is the translator: offline translators change their translation of th
   the user's voice vs ~8% for Parakeet, for only 0–0.5 s gain — rejected. NVIDIA's unified streaming/offline models
   (Nemo only, Linux) are worth watching.
 
+### Translator
+- [ ] **Try Hy-MT3** (Tencent, open-sourced 2026-11-24, Apache-2.0 with no extra restrictions). Hy-MT3-1.8B has exactly
+  the same architecture as Hy-MT2-1.8B, so it should plug in as `VT_MT=<path to its GGUF>` without code changes; official
+  GGUF: 1.8B Q4_K_M 1.35 GB / Q8_0 1.91 GB, also 7B and 30B-A3B. The authors claim, versus Hy-MT2, 43% fewer
+  mistranslations, 74% fewer omissions/additions (quickmt invents text after interjections) and 40% fewer
+  instruction-following errors — vendor numbers, no Ukrainian-specific score yet. To measure against quickmt-uk-en:
+  the 20 test phrases plus interjections and numbers; per-phrase latency on the CPU (expected ~0.7–0.9 s like
+  Hy-MT2-1.8B, vs ~0.1 s for quickmt) and on the GPU.
+
 ### Voice in simultaneous mode
 - [ ] **Audible joins** — every clause is a separate TTS generation with its own intonation. Ideas: continuing
   generation with the previous piece as acoustic context; fewer, longer pieces where latency allows.
