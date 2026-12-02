@@ -45,7 +45,8 @@ Half of it is the translator: offline translators change their translation of th
   (Nemo only, Linux) are worth watching.
 
 ### Translator
-- [ ] **Try Hy-MT3** (Tencent, open-sourced 2026-11-24, Apache-2.0 with no extra restrictions). Hy-MT3-1.8B has exactly
+- [x] **Hy-MT3-1.8B is the push-to-talk translator since 2026-12-02** (Q8_0 on the CPU, `VT_MT=hymt3`; measurements in
+  docs/RESEARCH.md). The original plan: **Try Hy-MT3** (Tencent, open-sourced 2026-11-24, Apache-2.0 with no extra restrictions). Hy-MT3-1.8B has exactly
   the same architecture as Hy-MT2-1.8B, so it should plug in as `VT_MT=<path to its GGUF>` without code changes; official
   GGUF: 1.8B Q4_K_M 1.35 GB / Q8_0 1.91 GB, also 7B and 30B-A3B. The authors claim, versus Hy-MT2, 43% fewer
   mistranslations, 74% fewer omissions/additions (quickmt invents text after interjections) and 40% fewer

@@ -1,6 +1,6 @@
 """Push-to-talk voice bridge (milestone M0); Ukrainian -> English by default, see VT_SOURCE_LANG / VT_TARGET_LANG.
 
-Hold the key and speak; on release the phrase goes through Parakeet (ASR) -> the translator (quickmt / Hy-MT2 / GGUF) ->
+Hold the key and speak; on release the phrase goes through Parakeet (ASR) -> the translator (Hy-MT3 / quickmt / Hy-MT2 / GGUF) ->
 Qwen3-TTS (your cloned voice) and is played on the output device while it is still being generated. Every phrase is
 also saved as WAV in logs\\out\\ and its timings appended to logs\\out\\timings.csv. Ctrl+C stops."""
 import argparse
@@ -47,13 +47,13 @@ def main() -> None:
     # to NeMo because English words (QuickMT, "in this spirit") look like a slip, and NeMo's text was much worse.
     ap.add_argument("--asr", default="auto", choices=["auto", "parakeet", "ultra", "hybrid"],
                     help="auto — Parakeet Ultra на процесорі (точніша за v3: 7,7–8,3%% проти 9,4–12,2%% на голосі користувача), Parakeet v3 fp32 на відеокарті; parakeet / ultra — примусово; hybrid — Parakeet + запасна NeMo-uk")
-    ap.add_argument("--mt", default="hymt7", choices=list(TRANSLATORS),
-                    help="hymt7 — Hy-MT2-7B (найточніший); hymt1.8 — Hy-MT2-1.8B; "
+    ap.add_argument("--mt", default="hymt3", choices=list(TRANSLATORS),
+                    help="hymt3 — Hy-MT3-1.8B (за замовчуванням, на процесорі); hymt7 — Hy-MT2-7B; hymt1.8 — Hy-MT2-1.8B; "
                          "quickmt — найшвидший, буквальний; gguf — свій GGUF з VT_MT (сервер запускає Start-скрипт)")
     ap.add_argument("--asr-device", default=env("VT_ASR_DEVICE", "auto"), choices=["auto", "cpu", "cuda"],
                     help="auto — процесор (Parakeet Ultra точніший, відеокарта економила лише ~0,15 с на фразу); "
                          "cuda — Parakeet fp32 і quickmt на GPU, +3,5 ГБ VRAM, не гальмує від зайнятого процесора")
-    ap.add_argument("--ngl", default="999", help="шарів перекладача на GPU (обробляє Start-скрипт)")
+    ap.add_argument("--ngl", default="0", help="шарів перекладача на GPU (обробляє Start-скрипт; 0 — процесор)")
     a = ap.parse_args()
 
     ref = Path(a.ref) if Path(a.ref).suffix else VOICES / f"{a.ref}.wav"

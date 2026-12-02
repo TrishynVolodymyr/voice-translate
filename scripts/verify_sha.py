@@ -19,6 +19,7 @@ REPOS = [
     ("Qwen3-TTS-12Hz-1.7B-VoiceDesign", "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign"),
     ("hy-mt2", "tencent/Hy-MT2-7B-GGUF"),
     ("hy-mt2", "tencent/Hy-MT2-1.8B-GGUF"),
+    ("hy-mt3", "tencent/Hy-MT3-1.8B-GGUF"),
 ]
 # quickmt: one model per language pair (VT_SOURCE_LANG-VT_TARGET_LANG), the folder is named as the repository
 REPOS += [(p.name, f"quickmt/{p.name}") for p in sorted(MODELS.glob("quickmt-*")) if p.is_dir()]

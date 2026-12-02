@@ -148,6 +148,35 @@ Quality: 5 of 28 translations identical to 7B, the rest mostly style; no errors 
 ("behind" → "near"); no jump in quality over 7B (0.18 s median on the GPU). With two previous phrases as context the prompt grew from ~30 to 59–86
 tokens, and live translation took 2.38–2.44 s (first sound ~3.05 s after the key). Too slow; removed from the project.
 
+### Hy-MT3-1.8B — the push-to-talk translator since 2026-12-02
+
+`tencent/Hy-MT3-1.8B-GGUF` (released 2026-11-24, Apache-2.0), llama.cpp b12040, greedy decoding, the same instruction as
+Hy-MT2 (its model card keeps it word for word). The same 28 sentences plus 6 interjections:
+
+| | median / max per sentence | VRAM |
+|---|---|---|
+| Hy-MT3-1.8B Q8_0, GPU | 89 / 179 ms | ~2.6 GB |
+| Hy-MT3-1.8B Q8_0, CPU (6 threads; the 20 phrases only: 0.76 / 1.31 s) | 0.67 / 1.31 s | 0 |
+| Hy-MT3-1.8B Q4_K_M, CPU | 0.50 / 0.98 s | 0 |
+| quickmt, CPU (1 thread, same script) | 0.10 / 0.18 s | 0 |
+
+- Q8_0 gives word-for-word the same translations on the CPU and the GPU. **Q4_K_M changed 8 of 34 and broke the meaning**
+  («набоїв» → "needles"), so only Q8_0 is used.
+- **Interjections — the main gain over quickmt:** «Га.» → "Okay.", «Угу.» → "Okay.", «Хм.» → "Hmm.", «Ой, ну.» →
+  "Oh, well." — nothing added (quickmt: "Huh. How are you doing?", "Uh-uh-uh-uh-uh-uh.", "Hmm. I got it.").
+- Better than Hy-MT2-1.8B: invents nothing («підемо на боса», «лишилося 17%» right).
+- Errors: «пів на третю» → "half past three" and «пів на восьму» → "half past eight" (an hour late, like Hy-MT2-1.8B;
+  only Hy-MT2-7B and Hy-MT3-7B get them right), «за тим будинком ще двоє» → "two people in that building".
+- On this small set its accuracy is about quickmt's, with more natural English. The deciding test was a day of real use:
+  dictating to an AI agent through Parakeet Ultra (mixed int8) + Hy-MT3-1.8B, both on the CPU, the author found far fewer
+  and smaller distortions than with quickmt, with idioms and colloquial speech (swearing included) carried over.
+- CPU speed is bound by memory bandwidth (~13.5 tokens/s generation on a Ryzen 5 7500F with DDR5 at 3600 MT/s while
+  another program held ~66 GB of the RAM): the 20 phrases then took a median of 1.3 s (max 2.4 s) instead of 0.76 s.
+  Hiding the GPU from the CPU server (`CUDA_VISIBLE_DEVICES=-1`, as the launcher does) changes nothing in speed and frees
+  the VRAM the CUDA build would otherwise take.
+- Hy-MT3-7B Q8_0 (~8.9 GB VRAM, 0.27 s on the GPU, 3.6 s on the CPU) and 30B-A3B Q8_0 (1.4 s with all experts in RAM)
+  were measured too: 7B fixes the times, neither fits next to the voice in 12 GB, so they are not in the project.
+
 ## 3. Voice (Qwen3-TTS via faster-qwen3-tts, CUDA graphs)
 
 Cloned from a ~20 s Ukrainian sample; 5 English phrases of 1.4–8 s.

@@ -1,5 +1,5 @@
 """Building blocks of the voice bridge (Ukrainian -> English by default, see VT_SOURCE_LANG / VT_TARGET_LANG):
-ASR (Parakeet-TDT-0.6B-v3 / Ultra via sherpa-onnx), MT (quickmt via CTranslate2, or Hy-MT2 via llama-server) and
+ASR (Parakeet-TDT-0.6B-v3 / Ultra via sherpa-onnx), MT (Hy-MT3 / Hy-MT2 via llama-server, or quickmt via CTranslate2) and
 TTS (Qwen3-TTS via faster-qwen3-tts). Shared by the benchmarks and the push-to-talk tool."""
 import os
 import queue
@@ -42,8 +42,8 @@ LLAMA_URL = f"http://127.0.0.1:{env('VT_LLAMA_PORT', '8093')}"
 ASR_SR = 16000
 
 # Language pair, ISO 639-1 codes. You speak SRC (anything Parakeet recognises), the voice speaks TGT (one of the
-# Qwen3-TTS languages). Translation: Hy-MT2 takes the target by name; quickmt needs a model for the exact pair, and
-# quickmt only has pairs from and into English.
+# Qwen3-TTS languages). Translation: Hy-MT3 / Hy-MT2 take the target by name; quickmt needs a model for the exact
+# pair, and quickmt only has pairs from and into English. Hy-MT3 lists all 25 Parakeet languages among its 102.
 ASR_LANGS = {"bg": "Bulgarian", "cs": "Czech", "da": "Danish", "de": "German", "el": "Greek", "en": "English",
              "es": "Spanish", "et": "Estonian", "fi": "Finnish", "fr": "French", "hr": "Croatian", "hu": "Hungarian",
              "it": "Italian", "lt": "Lithuanian", "lv": "Latvian", "mt": "Maltese", "nl": "Dutch", "pl": "Polish",
@@ -70,10 +70,10 @@ def check_languages(mt: str = "", asr: str = "") -> None:
     if mt == "quickmt" and not (MODELS / QUICKMT / "model.bin").exists():
         raise SystemExit(f"Немає моделі {QUICKMT} у {MODELS}. quickmt має пари лише з англійської й на англійську: "
                          "запустіть Download-Models.bat (завантажує модель для пари з .env) або перекладайте через "
-                         "Hy-MT2-7B (Start-VoiceTranslate.bat).")
+                         "Hy-MT3-1.8B (VT_MT=hymt3 у .env).")
     if asr == "hybrid" and SRC != "uk":
         raise SystemExit("--asr hybrid лише для української (запасна модель NeMo знає тільки її)")
-    if mt.startswith("hymt") and SRC not in HYMT_LANGS:
+    if mt in ("hymt7", "hymt1.8") and SRC not in HYMT_LANGS:
         print(f"Увага: {SRC_NAME} немає в списку мов Hy-MT2 — якість перекладу не перевірена.", flush=True)
     if (SRC, TGT) != ("uk", "en"):
         print(f"Мови: {SRC_NAME} → {TGT_NAME} (VT_SOURCE_LANG / VT_TARGET_LANG у .env)", flush=True)
@@ -196,10 +196,10 @@ class MT:
 
 
 class HyMT:
-    """Tencent Hy-MT2 (1.8B / 7B) through this folder's llama-server, using the model's own chat template (--jinja)
-    and the prompts from its model card (target language by its English name). With context=N the previous N
-    source phrases go in as "[Background Information]", the card's documented way to give the model the conversation
-    so far."""
+    """Tencent Hy-MT3 / Hy-MT2 (1.8B / 7B) through this folder's llama-server, using the model's own chat template
+    (--jinja) and the prompts from its model card (target language by its English name; Hy-MT3's card keeps Hy-MT2's
+    prompts word for word). With context=N the previous N source phrases go in as "[Background Information]", the
+    card's documented way to give the model the conversation so far."""
 
     PLAIN = ("Translate the following text into " + TGT_NAME + ". Note that you should only output the translated "
              "result without any additional explanation:\n\n{text}")
@@ -228,11 +228,14 @@ class HyMT:
         return out
 
 
-# Translator choices for --mt: name -> (GGUF served by llama-server or None, constructor). Hy-MT2-7B gets the two
-# previous phrases as context (works on 7B; on 1.8B the context prompt leaked into the output, 2026-11-02).
+# Translator choices for --mt: name -> (GGUF served by llama-server or None, constructor). Hy-MT3-1.8B Q8_0 is the
+# default of push-to-talk, on the CPU (2026-12-02: fewer distortions than quickmt, no invented continuations of
+# interjections; ~0.7 s per phrase on the CPU, ~0.1 s and ~2.6 GB of VRAM on the GPU). Hy-MT2-7B gets the two previous
+# phrases as context (works on 7B; on 1.8B the context prompt leaked into the output, 2026-11-02).
 # "gguf" = any other GGUF set in VT_MT (e.g. a fine-tune): the launcher serves it with llama-server and its own chat
 # template, and it gets the Hy-MT2 prompt without context.
 TRANSLATORS = {
+    "hymt3": ("hy-mt3\\Hy-MT3-1.8B-Q8_0.gguf", lambda: HyMT(greedy=True)),
     "hymt7": ("hy-mt2\\Hy-MT2-7B-Q4_K_M.gguf", lambda: HyMT(context=2, greedy=True)),
     "hymt1.8": ("hy-mt2\\Hy-MT2-1.8B-Q8_0.gguf", lambda: HyMT(greedy=True)),
     "gguf": (None, lambda: HyMT(greedy=True)),
@@ -244,7 +247,7 @@ def mt_label(mt: str) -> str:
     """What to print for the translator: the model, or the file name of a custom GGUF."""
     if mt == "gguf":
         return Path(env("VT_MT", "gguf")).name
-    return {"hymt7": "Hy-MT2-7B", "hymt1.8": "Hy-MT2-1.8B", "quickmt": QUICKMT}.get(mt, mt)
+    return {"hymt3": "Hy-MT3-1.8B", "hymt7": "Hy-MT2-7B", "hymt1.8": "Hy-MT2-1.8B", "quickmt": QUICKMT}.get(mt, mt)
 
 
 def where(device: str) -> str:

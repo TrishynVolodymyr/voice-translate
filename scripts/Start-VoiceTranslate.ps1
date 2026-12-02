@@ -1,7 +1,8 @@
 ﻿# Starts the push-to-talk voice bridge (Ukrainian -> English by default; languages and translator in .env). Arguments
 # are passed to voice_translate.py (e.g. --tts 0.6B --mt quickmt --mode icl --key f9 --out 17 --ngl 28).
-# For an LLM translator (default Hy-MT2-7B, or any GGUF in VT_MT) this script also starts the folder's own llama-server on
-# 127.0.0.1:8093 (VT_LLAMA_PORT) with -ngl from --ngl (default 999 = all layers on GPU) and stops it on exit.
+# For an LLM translator (default Hy-MT3-1.8B, Hy-MT2, or any GGUF in VT_MT) this script also starts the folder's own
+# llama-server on 127.0.0.1:8093 (VT_LLAMA_PORT) and stops it on exit. Its GPU layers (-ngl): Hy-MT3 in push-to-talk on
+# the CPU (0, the GPU is not even shown to the server), everything else all on the GPU (999); --ngl / VT_MT_NGL win.
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $py = Join-Path $root '.venv\Scripts\python.exe'
@@ -23,18 +24,22 @@ $port = if ($env:VT_LLAMA_PORT) { [int]$env:VT_LLAMA_PORT } else { 8093 }
 $argline = $args -join ' '
 # The last value wins (as in argparse): a launcher's own arguments come before the user's (%*).
 function Get-LastArg([string]$name) { $all = [regex]::Matches($argline, "--$name\s+(\S+)"); if ($all.Count) { $all[$all.Count - 1].Groups[1].Value } }
-# Layers of an LLM translator on the GPU: --ngl typed by the user > VT_MT_NGL in .env > 999 (all on the GPU).
-$ngl = Get-LastArg 'ngl'
-if (-not $ngl) { $ngl = $env:VT_MT_NGL }
-if (-not $ngl) { $ngl = '999' }
-# Translator, in this order: --mt typed by the user > VT_MT in .env > the launcher's own --mt-default > Hy-MT2-7B.
+$stream = $args -contains '--stream-test'
+# Translator, in this order: --mt typed by the user > VT_MT in .env > the launcher's own --mt-default > Hy-MT3-1.8B.
 # A value is a built-in name or the path to any GGUF (e.g. your own fine-tune), served by llama-server with its chat
-# template and prompted like Hy-MT2.
-$ggufs = @{ 'hymt7' = 'hy-mt2\Hy-MT2-7B-Q4_K_M.gguf'; 'hymt1.8' = 'hy-mt2\Hy-MT2-1.8B-Q8_0.gguf' }
+# template and prompted like Hy-MT2 / Hy-MT3 (same prompts).
+$ggufs = @{ 'hymt3' = 'hy-mt3\Hy-MT3-1.8B-Q8_0.gguf'; 'hymt7' = 'hy-mt2\Hy-MT2-7B-Q4_K_M.gguf'
+            'hymt1.8' = 'hy-mt2\Hy-MT2-1.8B-Q8_0.gguf' }
 $mt = Get-LastArg 'mt'
 if (-not $mt) { $mt = $env:VT_MT }
 if (-not $mt) { $mt = Get-LastArg 'mt-default' }
-if (-not $mt) { $mt = 'hymt7' }
+if (-not $mt) { $mt = 'hymt3' }
+# Layers of an LLM translator on the GPU: --ngl typed by the user > VT_MT_NGL in .env > 0 (CPU) for Hy-MT3 in
+# push-to-talk — ~0.7 s per phrase, and the GPU stays for the voice and a game — > 999 (all on the GPU) otherwise: the
+# simultaneous mode re-translates the phrase every 0.5 s, which the CPU cannot keep up with.
+$ngl = Get-LastArg 'ngl'
+if (-not $ngl) { $ngl = $env:VT_MT_NGL }
+if (-not $ngl) { $ngl = if ($mt -eq 'hymt3' -and -not $stream) { '0' } else { '999' } }
 $gguf = $null
 if ($mt -like '*.gguf') {
     $gguf = if ([IO.Path]::IsPathRooted($mt)) { $mt } else { Join-Path $root $mt }
@@ -48,7 +53,7 @@ $src = if ($env:VT_SOURCE_LANG) { $env:VT_SOURCE_LANG.ToLower() } else { 'uk' }
 $tgt = if ($env:VT_TARGET_LANG) { $env:VT_TARGET_LANG.ToLower() } else { 'en' }
 if ($mt -eq 'quickmt' -and -not (Test-Path (Join-Path $models "quickmt-$src-$tgt\model.bin"))) {
     Write-Host ("Для пари $src→$tgt немає моделі quickmt (вони є лише з англійської та на англійську, і їх завантажує " +
-                "Download-Models.bat). Вкажіть інший перекладач у .env: VT_MT=hymt7, VT_MT=hymt1.8 або шлях до свого " +
+                "Download-Models.bat). Вкажіть інший перекладач у .env: VT_MT=hymt3, VT_MT=hymt7 або шлях до свого " +
                 "GGUF — див. README, «Мови».") -ForegroundColor Red
     exit 1
 }
@@ -63,7 +68,6 @@ if (-not (Test-Path $py)) {
 # (20 phrases: 0.61 vs 0.43 s to the first sound) and took ~3.5 GB of VRAM; the simultaneous mode re-reads the phrase
 # every 0.5 s, which a busy CPU cannot keep up with, so there it stays on the GPU with quickmt.
 $tts = Get-LastArg 'tts'; if (-not $tts) { $tts = '1.7B' }
-$stream = $args -contains '--stream-test'
 $asrDev = Get-LastArg 'asr-device'
 if (-not $asrDev -or $asrDev -eq 'auto') { $asrDev = $env:VT_ASR_DEVICE }
 if (-not $asrDev -or $asrDev -eq 'auto') { $asrDev = if ($stream -and -not $useLlm) { 'cuda' } else { 'cpu' } }
@@ -150,12 +154,18 @@ try {
                        '-fa', 'on', '-t', '6', '--jinja', '--no-webui')
         Write-Host "Перекладач $(Split-Path -Leaf $gguf) (-ngl $ngl): http://127.0.0.1:$port"
         if ($ngl -eq '0') {
-            Write-Host ('Перекладач працює на процесорі (повільніше: Hy-MT2-1.8B ~0,7–0,9 с на фразу замість ~0,1 с), щоб ' +
-                        'відеопам''ять лишилася грі. Якщо вона у вас є (напр. 16 ГБ) — VT_MT_NGL=999 у .env.') -ForegroundColor Yellow
+            Write-Host ('Перекладач працює на процесорі (~0,7 с на фразу для Hy-MT3-1.8B замість ~0,1 с), щоб відеопам''ять ' +
+                        'лишилася голосу й грі. Якщо її вистачає (~2,6 ГБ зверху) — VT_MT_NGL=999 у .env.') -ForegroundColor Yellow
         }
-        $llama = Start-Process -FilePath $server -PassThru -WindowStyle Hidden `
-            -RedirectStandardOutput (Join-Path $root 'logs\llama-server.log') `
-            -RedirectStandardError (Join-Path $root 'logs\llama-server.err.log') -ArgumentList $llamaArgs
+        # A CUDA build of llama-server still takes a CUDA context and VRAM buffers with -ngl 0: hide the GPU from it
+        # (only from it — the variable goes back before the voice starts)
+        $prevCuda = $env:CUDA_VISIBLE_DEVICES
+        if ($ngl -eq '0') { $env:CUDA_VISIBLE_DEVICES = '-1' }
+        try {
+            $llama = Start-Process -FilePath $server -PassThru -WindowStyle Hidden `
+                -RedirectStandardOutput (Join-Path $root 'logs\llama-server.log') `
+                -RedirectStandardError (Join-Path $root 'logs\llama-server.err.log') -ArgumentList $llamaArgs
+        } finally { $env:CUDA_VISIBLE_DEVICES = $prevCuda }
         $ready = $false
         foreach ($i in 1..60) {
             if ($llama.HasExited) { throw 'llama-server завершився — див. logs\llama-server.err.log' }

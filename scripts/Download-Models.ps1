@@ -1,8 +1,9 @@
 ﻿# Downloads the models into models\ (or VT_MODELS_DIR) and checks SHA-256 of every file.
 # Hugging Face caches go to cache\ (deleted at the end); no account or token is needed — all models are public.
-#   Download-Models.ps1            core: recognition, translation (quickmt for the pair in .env), voice 1.7B, voice
-#                                  activity detection (~8 GB); plus the translator set in VT_MT, if any
-#   Download-Models.ps1 -Llm       + Hy-MT2-7B translator and llama.cpp b12040 runtime (~5 GB; default of Start-VoiceTranslate.bat)
+#   Download-Models.ps1            core: recognition, translators (Hy-MT3-1.8B with the llama.cpp b12040 runtime — the
+#                                  default of Start-VoiceTranslate.bat — and quickmt for the pair in .env), voice 1.7B,
+#                                  voice activity detection (~10.5 GB); with another VT_MT, that translator instead of Hy-MT3
+#   Download-Models.ps1 -Llm       + Hy-MT2-7B translator (~4.7 GB; for a GPU with VRAM to spare)
 #   Download-Models.ps1 -Small     + Qwen3-TTS 0.6B voice (~2.4 GB; less VRAM, less natural)
 #   Download-Models.ps1 -VoiceDesign  + Qwen3-TTS VoiceDesign (~4.2 GB; only to create a voice from a text description)
 #   Download-Models.ps1 -Hybrid    + Parakeet v3 int8 and the Ukrainian-only NeMo model for --asr hybrid (~1.1 GB)
@@ -60,8 +61,9 @@ try { Invoke-RestMethod "https://huggingface.co/api/models/quickmt/$qm" | Out-Nu
 if ($hasQm) {
     Get-HF "quickmt/$qm" $qm @('config.json', 'model.bin', 'source_vocabulary.json', 'target_vocabulary.json', 'src.spm.model', 'tgt.spm.model', 'README.md')
 } elseif (-not $env:VT_MT -or $env:VT_MT -eq 'quickmt') {
-    Write-Host ("Для пари $src→$tgt немає моделі quickmt. Вкажіть перекладач у .env — VT_MT=hymt7, VT_MT=hymt1.8 або " +
-                "шлях до свого GGUF — і запустіть Download-Models.bat ще раз (див. README, «Мови»).") -ForegroundColor Yellow
+    $how = if ($env:VT_MT -eq 'quickmt') { 'Приберіть VT_MT=quickmt з .env або поставте VT_MT=hymt3' }
+           else { 'Start-VoiceTranslate.bat перекладає через Hy-MT3-1.8B; для Start-Stream*.bat поставте VT_MT=hymt3 у .env' }
+    Write-Host "Для пари $src→$tgt немає моделі quickmt. $how (див. README, «Мови»)." -ForegroundColor Yellow
 }
 Get-HF 'Qwen/Qwen3-TTS-12Hz-1.7B-Base' 'Qwen3-TTS-12Hz-1.7B-Base' @()
 
@@ -71,15 +73,17 @@ if ($Hybrid) {
     Get-HF 'csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8' 'parakeet-tdt-0.6b-v3-int8' @('encoder.int8.onnx', 'decoder.int8.onnx', 'joiner.int8.onnx', 'tokens.txt')
     Get-HF 'NeonIH/sherpa-onnx-nemo-fast-conformer-ctc-uk' 'nemo-fastconformer-ctc-uk' @('model.onnx', 'tokens.txt', 'README.md')
 }
-# Translator from VT_MT (.env): hymt7 (also -Llm), hymt1.8, or your own GGUF — that one only needs the runtime.
+# Translators: Hy-MT3-1.8B Q8_0 unless VT_MT (.env) names another one — hymt7 (also -Llm), hymt1.8, quickmt, or your
+# own GGUF (that one only needs the runtime). Q8_0, not Q4_K_M: the 4-bit 1.8B garbled the meaning on our phrases.
 $mtSet = "$env:VT_MT"
+if (-not $mtSet -or $mtSet -eq 'hymt3') { Get-HF 'tencent/Hy-MT3-1.8B-GGUF' 'hy-mt3' @('Hy-MT3-1.8B-Q8_0.gguf') }
 if ($Llm -or $mtSet -eq 'hymt7') { Get-HF 'tencent/Hy-MT2-7B-GGUF' 'hy-mt2' @('Hy-MT2-7B-Q4_K_M.gguf') }
 if ($mtSet -eq 'hymt1.8') { Get-HF 'tencent/Hy-MT2-1.8B-GGUF' 'hy-mt2' @('Hy-MT2-1.8B-Q8_0.gguf') }
 if ($mtSet -like '*.gguf') {
     $own = if ([IO.Path]::IsPathRooted($mtSet)) { $mtSet } else { Join-Path $root $mtSet }
     if (-not (Test-Path $own)) { Write-Host "VT_MT: файл $own не знайдено — покладіть свій GGUF туди або виправте шлях." -ForegroundColor Yellow }
 }
-if ($Llm -or $mtSet -in 'hymt7', 'hymt1.8' -or $mtSet -like '*.gguf') {
+if ($Llm -or $mtSet -ne 'quickmt') {
     $rt = Join-Path $root 'runtime'
     if (-not (Test-Path (Join-Path $rt 'llama-server.exe'))) {
         $dl = Join-Path $root 'downloads'

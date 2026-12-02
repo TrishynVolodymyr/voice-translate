@@ -93,8 +93,9 @@ def voice_summary(speaker, segments, inp, out):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--ngl", default="999", help="шарів перекладача на GPU (обробляє Start-скрипт)")
-    ap.add_argument("--mt", default="quickmt", choices=["quickmt", "hymt7", "hymt1.8", "gguf"],
-                    help="перекладач; hymt* і gguf — через llama-server, який запускає Start-скрипт")
+    ap.add_argument("--mt", default="quickmt", choices=["quickmt", "hymt3", "hymt7", "hymt1.8", "gguf"],
+                    help="перекладач; hymt* і gguf — через llama-server, який запускає Start-скрипт (тут на відеокарті: "
+                         "фраза перекладається наново кожні 0,5 с)")
     ap.add_argument("--wav", nargs="*", help="файли або 'phrases' (20 тестових фраз поспіль)")
     # 0.5, not 0.25: two passes only 0.25 s apart agree on wrong words more easily — on the user's live test the
     # translation diverged from the whole-utterance one by 26% instead of 20%, for a 0.25 s faster start (2026-11-02).
@@ -104,7 +105,7 @@ def main():
     ap.add_argument("--asr", default="auto", choices=["auto", "parakeet", "ultra", "hybrid"],
                     help="auto — Parakeet Ultra на процесорі (точніша за v3: 7,7–8,3%% проти 9,4–12,2%% на голосі користувача), Parakeet v3 fp32 на відеокарті; parakeet / ultra — примусово; hybrid — Parakeet + запасна NeMo-uk")
     ap.add_argument("--asr-device", default=env("VT_ASR_DEVICE", "auto"), choices=["auto", "cpu", "cuda"],
-                    help="auto — на відеокарті з quickmt (перекладач на процесорі), на процесорі з Hy-MT2 (йому потрібна відеопам'ять); cuda — Parakeet fp32 і quickmt на GPU, +4,5 ГБ VRAM, не гальмує від зайнятого процесора")
+                    help="auto — на відеокарті з quickmt (перекладач на процесорі), на процесорі з Hy-MT (йому потрібна відеопам'ять); cuda — Parakeet fp32 і quickmt на GPU, +4,5 ГБ VRAM, не гальмує від зайнятого процесора")
     ap.add_argument("--hold", type=int, default=2, help="скільки останніх узгоджених слів притримувати")
     ap.add_argument("--mic", default=env("VT_MIC"))
     ap.add_argument("--voice", action="store_true", help="озвучувати переклад по ходу (Qwen3-TTS, ваш тембр)")

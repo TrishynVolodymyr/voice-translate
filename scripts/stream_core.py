@@ -1,6 +1,6 @@
 """Simultaneous (streaming) translation on top of the existing models — milestone M2.
 
-Nothing here replaces the PTT pipeline: the same Parakeet / NeMo-uk, quickmt / Hy-MT2 are called more often.
+Nothing here replaces the PTT pipeline: the same Parakeet / NeMo-uk, quickmt / Hy-MT3 / Hy-MT2 are called more often.
 - StreamingASR: every step the current speech segment is recognised again from its start; only words on which the
   last two passes agree count as stable (LocalAgreement-2). If Parakeet slips into Russian once, the rest of the
   segment is recognised by the Ukrainian-only NeMo model, so consecutive passes come from the same model.
@@ -126,7 +126,7 @@ class QuickMTPrefix:
 
 
 class HyMTPrefix:
-    """Hy-MT2 through the folder's llama-server: raw /completion with the model's chat template and the English
+    """Hy-MT3 / Hy-MT2 through the folder's llama-server: raw /completion with the model's chat template and the English
     already spoken appended after the assistant tag. Optional context = previous segments (card's
     "[Background Information]" prompt; works on 7B)."""
 
