@@ -12,7 +12,7 @@ from pipeline import MODELS  # noqa: E402
 REPOS = [
     ("parakeet-tdt-0.6b-v3-int8", "csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8"),
     ("parakeet-tdt-0.6b-v3-fp32", "csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3"),
-    ("parakeet-ultra-int8", "chrmongeau/sherpa-onnx-nemo-parakeet-ultra-int8"),
+    ("parakeet-ultra-mixed-int8", "MattKent/screenbrief-parakeet-ultra-mixed-int8"),
     ("nemo-fastconformer-ctc-uk", "NeonIH/sherpa-onnx-nemo-fast-conformer-ctc-uk"),
     ("Qwen3-TTS-12Hz-0.6B-Base", "Qwen/Qwen3-TTS-12Hz-0.6B-Base"),
     ("Qwen3-TTS-12Hz-1.7B-Base", "Qwen/Qwen3-TTS-12Hz-1.7B-Base"),

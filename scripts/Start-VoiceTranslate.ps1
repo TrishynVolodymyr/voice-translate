@@ -79,11 +79,11 @@ if ($useLlm) { $need += $server, $gguf }
 $asrKind = Get-LastArg 'asr'
 $v3 = if ($asrDev -eq 'cpu') { 'parakeet-tdt-0.6b-v3-int8\encoder.int8.onnx' } else { 'parakeet-tdt-0.6b-v3-fp32\encoder.weights' }
 switch ($asrKind) {
-    'ultra' { $need += Join-Path $models 'parakeet-ultra-int8\encoder.int8.onnx' }
+    'ultra' { $need += Join-Path $models 'parakeet-ultra-mixed-int8\encoder.int8.onnx' }
     'parakeet' { $need += Join-Path $models $v3 }
     'hybrid' { $need += (Join-Path $models $v3), (Join-Path $models 'nemo-fastconformer-ctc-uk\model.onnx') }
     default {
-        if ($asrDev -eq 'cpu') { $need += Join-Path $models 'parakeet-ultra-int8\encoder.int8.onnx' }
+        if ($asrDev -eq 'cpu') { $need += Join-Path $models 'parakeet-ultra-mixed-int8\encoder.int8.onnx' }
         else { $need += Join-Path $models 'parakeet-tdt-0.6b-v3-fp32\encoder.weights' }
     }
 }

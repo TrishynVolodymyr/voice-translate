@@ -12,7 +12,7 @@ from pathlib import Path
 import soundfile as sf
 
 sys.path.insert(0, str(Path(__file__).parent))
-from pipeline import ASR, LOGS, VOICES, HybridASR, Timer  # noqa: E402
+from pipeline import ASR, LOGS, MODELS, VOICES, HybridASR, Timer  # noqa: E402
 
 # Usage: bench_asr.py [--set NAME] [kinds...] (kind:cuda = on the GPU); --set NAME uses the <voices>-NAME folder (recorded with Record-Samples --set).
 args = sys.argv[1:]
@@ -42,7 +42,25 @@ files = sorted(samples.glob("phrase_*.wav")) + ([] if SET else sorted((LOGS / "o
 
 def make(k: str):  # "parakeet:cuda" = the same model on the GPU (Parakeet then is the fp32 export)
     kind, _, prov = k.partition(":")
+    if (MODELS / kind).is_dir():  # any sherpa-onnx NeMo transducer folder in models\ (int8 files used if present)
+        return FolderASR(MODELS / kind, prov or "cpu")
     return HybridASR(provider=prov or "cpu") if kind == "hybrid" else ASR(provider=prov or "cpu", kind=kind)
+
+
+class FolderASR(ASR):
+    """A transducer from a models\\ folder by name, e.g. parakeet-ultra-mixed-int8 — for comparing exports."""
+
+    def __init__(self, d: Path, provider: str, threads: int = 6):
+        if provider == "cuda":
+            import os
+            import torch
+            os.add_dll_directory(str(Path(torch.__file__).parent / "lib"))
+        import sherpa_onnx
+        q = ".int8" if (d / "encoder.int8.onnx").exists() else ""
+        self.rec = sherpa_onnx.OfflineRecognizer.from_transducer(
+            encoder=str(d / f"encoder{q}.onnx"), decoder=str(d / f"decoder{q}.onnx"),
+            joiner=str(d / f"joiner{q}.onnx"), tokens=str(d / "tokens.txt"),
+            num_threads=threads, provider=provider, model_type="nemo_transducer", decoding_method="greedy_search")
 
 
 models = {k: make(k) for k in KINDS}

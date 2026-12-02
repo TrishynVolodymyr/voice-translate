@@ -10,7 +10,7 @@ into this folder. They keep their own licenses.
 | Parakeet-TDT-0.6B-v3 (sherpa-onnx fp32 export `csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3`) | NVIDIA; export by the k2-fsa team | CC-BY-4.0 | speech recognition on the GPU |
 | Parakeet-TDT-0.6B-v3 int8 (`csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8`), optional (`-Hybrid`) | NVIDIA; export by the k2-fsa team | CC-BY-4.0 | recognition for `--asr hybrid` on the CPU |
 | FastConformer CTC uk (`NeonIH/sherpa-onnx-nemo-fast-conformer-ctc-uk`, from `nvidia/stt_ua_fastconformer_hybrid_large_pc`), optional (`-Hybrid`) | NVIDIA; community export | CC-BY-4.0 | Ukrainian-only fallback for `--asr hybrid` |
-| Parakeet Ultra (int8 export `chrmongeau/sherpa-onnx-nemo-parakeet-ultra-int8`) | Moondream, post-trained from NVIDIA Parakeet-TDT-0.6B-v3; community export | CC-BY-4.0 | speech recognition on the CPU |
+| Parakeet Ultra (mixed int8 export `MattKent/screenbrief-parakeet-ultra-mixed-int8`) | Moondream, post-trained from NVIDIA Parakeet-TDT-0.6B-v3; ONNX export by the k2-fsa team, mixed int8 quantization by ScreenBrief | CC-BY-4.0 | speech recognition on the CPU |
 | quickmt-uk-en (`quickmt/quickmt-uk-en`); other pairs `quickmt/quickmt-<from>-<to>` if your `.env` asks for them | quickmt | CC-BY-4.0 | fast translation (Ukrainian→English by default) |
 | Hy-MT2-7B GGUF (`tencent/Hy-MT2-7B-GGUF`), optional | Tencent | Apache-2.0 | most accurate translation |
 | Hy-MT2-1.8B GGUF (`tencent/Hy-MT2-1.8B-GGUF`), optional (`VT_MT=hymt1.8`) | Tencent | Apache-2.0 | lighter translation for pairs quickmt lacks |

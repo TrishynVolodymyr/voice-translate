@@ -22,7 +22,9 @@ stability, not quality against a human reference.
 | Model | Runs on | WER take A | WER take B | Time per phrase |
 |---|---|---|---|---|
 | Parakeet-TDT-0.6B-v3 int8 | CPU | 12.2% | 9.4% | ~215 ms |
-| **Parakeet Ultra int8** (community int8 export) | CPU | **7.7%** | **8.3%** | ~190 ms |
+| **Parakeet Ultra mixed int8** (default since 2026-12-02) | CPU | **7.7%** | **8.3%** | ~120–200 ms |
+| Parakeet Ultra int8 (plain community export, the default before) | CPU | 7.7% | 8.3% | ~190–330 ms |
+| Parakeet Ultra fp32 (official export) | CPU | 7.2% | 8.8% | ~320–500 ms |
 | **Parakeet-TDT-0.6B-v3 fp32** | GPU | 8.3% | 8.8% | ~165 ms |
 | Parakeet Ultra int8 | GPU | 8.3% | 8.8% | ~230 ms |
 | NeMo FastConformer CTC uk (Ukrainian-only) | CPU | 26.0% | 23.2% | ~106 ms |
@@ -36,7 +38,14 @@ stability, not quality against a human reference.
 - Parakeet Ultra (a fine-tuned Parakeet v3, same architecture) fixed typical errors of this speaker — «Я не встигаю»
   is no longer heard as «на», hesitations and repeated word starts are dropped — but writes some numbers as digits and
   occasionally changes a verb form. It is the default when recognition runs on the CPU. On the GPU, v3 fp32 stays the
-  default (Ultra int8 on CUDA is neither more accurate nor faster); there is no fp32 export of Ultra yet.
+  default (Ultra int8 on CUDA is neither more accurate nor faster); the official fp32 export of Ultra (2026-11-06) is
+  not yet measured on the GPU.
+- **Mixed int8 (2026-12-02).** sherpa-onnx PR #4179 showed that plain int8 hurts Ultra mostly through 29
+  convolutions; the [mixed int8 export](https://huggingface.co/MattKent/screenbrief-parakeet-ultra-mixed-int8) keeps
+  them in fp32 and is now the default. On the 40 read phrases it makes exactly as many errors as the plain int8 (the
+  full fp32 model: ±1), but on 100 live phrases of relaxed speech it differs from fp32 in 3.9% of words instead of
+  7.8% — for example it keeps question marks the plain int8 turned into full stops, which matters to the translator —
+  and it is ~40% faster on the CPU.
 
 ### Speed: CPU vs GPU, idle vs fully loaded CPU
 

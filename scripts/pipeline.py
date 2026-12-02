@@ -94,8 +94,9 @@ def resample(audio: np.ndarray, sr: int, target: int) -> np.ndarray:
 class ASR:
     """kind="parakeet": NVIDIA Parakeet-TDT-0.6B-v3 int8 (25 languages, may slip into Russian);
     kind="nemo-uk": NVIDIA stt_ua_fastconformer_hybrid_large_pc as sherpa-onnx CTC (Ukrainian only).
-    kind="ultra": Moondream Parakeet Ultra (post-trained v3, Ukrainian FLEURS 4.75% vs 5.94% on its card), community
-    int8 export chrmongeau/sherpa-onnx-nemo-parakeet-ultra-int8 — int8 only, also with provider="cuda".
+    kind="ultra": Moondream Parakeet Ultra (post-trained v3, Ukrainian FLEURS 4.75% vs 5.94% on its card), mixed int8
+    export MattKent/screenbrief-parakeet-ultra-mixed-int8 (sherpa-onnx PR #4179: 29 convolutions kept in fp32; on live
+    speech half the loss of the plain int8 export and ~40% faster on the CPU) — int8 only, also with provider="cuda".
     provider="cuda": runs on the GPU so other programs loading the CPU don't slow it down. Parakeet then uses the
     fp32 export — the int8 one is not faster on CUDA (1026 vs 926 ms on CPU, 20 s of audio, 2026-11-02)."""
 
@@ -110,7 +111,7 @@ class ASR:
                 model=str(d / "model.onnx"), tokens=str(d / "tokens.txt"), num_threads=threads, provider=provider)
             return
         q = "" if provider == "cuda" and kind != "ultra" else ".int8"
-        d = MODELS / ("parakeet-ultra-int8" if kind == "ultra" else
+        d = MODELS / ("parakeet-ultra-mixed-int8" if kind == "ultra" else
                       "parakeet-tdt-0.6b-v3-fp32" if provider == "cuda" else "parakeet-tdt-0.6b-v3-int8")
         self.rec = sherpa_onnx.OfflineRecognizer.from_transducer(
             encoder=str(d / f"encoder{q}.onnx"), decoder=str(d / f"decoder{q}.onnx"),

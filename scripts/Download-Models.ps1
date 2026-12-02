@@ -51,7 +51,7 @@ function Get-Checked([string]$Url, [string]$Sha256, [string]$Dir) {
 # Core
 Get-Checked 'https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx' `
             '9E2449E1087496D8D4CABA907F23E0BD3F78D91FA552479BB9C23AC09CBB1FD6' (Join-Path $m 'silero-vad') | Out-Null
-Get-HF 'chrmongeau/sherpa-onnx-nemo-parakeet-ultra-int8' 'parakeet-ultra-int8' @('encoder.int8.onnx', 'decoder.int8.onnx', 'joiner.int8.onnx', 'tokens.txt')
+Get-HF 'MattKent/screenbrief-parakeet-ultra-mixed-int8' 'parakeet-ultra-mixed-int8' @('encoder.int8.onnx', 'decoder.int8.onnx', 'joiner.int8.onnx', 'tokens.txt')
 Get-HF 'csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3' 'parakeet-tdt-0.6b-v3-fp32' @('encoder.onnx', 'encoder.weights', 'decoder.onnx', 'joiner.onnx', 'tokens.txt')
 # quickmt has a separate model for each pair, only from and into English (quickmt-uk-en, quickmt-en-de, …)
 $qm = "quickmt-$src-$tgt"
